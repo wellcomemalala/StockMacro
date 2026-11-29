@@ -433,6 +433,90 @@ tr.today-up   td.today-cell { background: rgba(76, 175, 80, 0.10); }
   .history-item { flex-direction: column; align-items: stretch; }
   .history-item .hi-badge { width: 100%; }
 }
+
+/* ===== ระบบแอดมิน (จัดการพนักงาน + จัดลำดับสินค้า) ===== */
+.admin-btn-main {
+  background-color: #607D8B;
+}
+.admin-btn-main:hover {
+  background-color: #455A64;
+}
+.admin-bar {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  background-color: #eceff1;
+  border: 1px solid #b0bec5;
+  border-left: 5px solid #455A64;
+  border-radius: 6px;
+}
+.admin-bar.active {
+  display: flex;
+}
+.admin-bar-status {
+  font-weight: 600;
+  color: #37474f;
+  font-size: 15px;
+}
+.admin-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin-order-btns {
+  display: inline-flex;
+  gap: 4px;
+}
+button.move-btn {
+  background-color: #607D8B;
+  padding: 8px 10px;
+  min-width: 36px;
+}
+button.move-btn:hover:not(:disabled) {
+  background-color: #455A64;
+}
+button.move-btn:disabled {
+  background-color: #cfd8dc;
+  color: #90a4ae;
+  cursor: not-allowed;
+}
+.admin-staff-list {
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 12px 0;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  text-align: left;
+}
+.admin-staff-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid #f0f0f0;
+}
+.admin-staff-row:last-child {
+  border-bottom: none;
+}
+.admin-staff-row span {
+  font-weight: 500;
+  font-size: 16px;
+}
+.admin-staff-row button {
+  padding: 5px 10px;
+  font-size: 14px;
+}
+@media (max-width: 768px) {
+  #stockList td.c-actions .button-group button.move-btn {
+    flex: 0 0 auto;
+    width: 44px;
+    padding: 11px 0;
+  }
+}
   </style>
 </head>
 <body>
@@ -461,7 +545,21 @@ tr.today-up   td.today-cell { background: rgba(76, 175, 80, 0.10); }
     <button onclick="document.getElementById('restoreFile').click()">
       <i class="fas fa-upload"></i> กู้คืนข้อมูล
     </button>
+    <button id="adminToggleBtn" class="admin-btn-main" onclick="openAdminModal()">
+      <i class="fas fa-user-shield"></i> แอดมิน
+    </button>
     <input type="file" id="restoreFile" accept=".json" style="display: none;">
+  </div>
+  <div id="adminBar" class="admin-bar">
+    <div class="admin-bar-status"><i class="fas fa-unlock-alt"></i> โหมดแอดมิน: จัดลำดับสินค้าขึ้น-ลง และเพิ่ม/ลดพนักงานได้</div>
+    <div class="admin-bar-actions">
+      <button type="button" class="edit" onclick="openAdminStaffModal()">
+        <i class="fas fa-users-cog"></i> เพิ่ม / ลดพนักงาน
+      </button>
+      <button type="button" class="delete" onclick="exitAdminMode()">
+        <i class="fas fa-lock"></i> ออกจากโหมดแอดมิน
+      </button>
+    </div>
   </div>
 </div>
       
@@ -495,7 +593,7 @@ tr.today-up   td.today-cell { background: rgba(76, 175, 80, 0.10); }
 
         <div class="form-group">
           <label>ชื่อพนักงาน (กรุณาเลือกชื่อพนักงานที่อัพเดทสินค้านี้)</label>
-          <div class="staff-buttons">
+          <div class="staff-buttons" id="addStaffButtons">
             <button type="button" class="staff-btn" data-staff="ดาว">ดาว</button>
             <button type="button" class="staff-btn" data-staff="แจง">แจง</button>
             <button type="button" class="staff-btn" data-staff="ซี">ซี</button>
@@ -534,6 +632,38 @@ tr.today-up   td.today-cell { background: rgba(76, 175, 80, 0.10); }
       <div class="button-group">
         <button id="confirmDeleteHistory">ยืนยัน</button>
         <button id="cancelDeleteHistory" style="background-color:#ccc;">ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin PIN Modal -->
+  <div id="adminPinModal" class="modal">
+    <div class="modal-content">
+      <h3>เข้าสู่ระบบแอดมิน</h3>
+      <p style="margin: 8px 0 12px; color: #666;">กรุณาใส่รหัสแอดมินเพื่อจัดการพนักงานและเรียงลำดับสินค้า</p>
+      <div class="form-group">
+        <input type="password" id="adminPinInput" inputmode="numeric" placeholder="ใส่รหัสแอดมิน" autocomplete="off">
+      </div>
+      <div class="button-group">
+        <button type="button" id="confirmAdminPinBtn">ยืนยัน</button>
+        <button type="button" id="cancelAdminPinBtn" style="background-color:#ccc; color:#333;">ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Staff Management Modal -->
+  <div id="adminStaffModal" class="modal">
+    <div class="modal-content" style="width: 380px;">
+      <h3>จัดการรายชื่อพนักงาน</h3>
+      <div style="display: flex; gap: 8px; margin-top: 12px;">
+        <input type="text" id="newStaffNameInput" placeholder="พิมพ์ชื่อพนักงานใหม่..." autocomplete="off">
+        <button type="button" id="addStaffBtn" style="white-space: nowrap;">
+          <i class="fas fa-plus"></i> เพิ่ม
+        </button>
+      </div>
+      <div id="adminStaffList" class="admin-staff-list"></div>
+      <div class="button-group" style="margin-top: 10px;">
+        <button type="button" id="closeAdminStaffBtn" style="width: 100%; background-color:#607D8B;">ปิดหน้าต่าง</button>
       </div>
     </div>
   </div>
@@ -594,6 +724,7 @@ window.exportToImage = function() {
     '#exportArea table{width:100%;margin-top:0;border-collapse:collapse;}' +
     '#exportArea th,#exportArea td{padding:12px;font-size:16px;}' +
     '#exportArea .button-group{flex-direction:row;}' +
+    '#exportArea .admin-order-btns{display:none!important;}' +
     '#exportArea .status-low,#exportArea .status-warning,#exportArea .status-normal{font-size:16px;}' +
     '</style>';
   wrapper.appendChild(stockTable.cloneNode(true));
@@ -728,7 +859,7 @@ window.exportToImage = function() {
   staffSectionTitle.style.marginBottom = '10px';
   
   // สร้างปุ่มสำหรับพนักงานแต่ละคน
-  const staffNames = ['ดาว', 'แจง', 'ซี', 'เจี๊ยบ', 'เป้', 'เมย์', 'กีต้า', 'โบว์'];
+  const staffNames = (typeof staffList !== 'undefined' && staffList.length) ? staffList : ['ดาว', 'แจง', 'ซี', 'เจี๊ยบ', 'เป้', 'เมย์', 'กีต้า', 'โบว์'];
   const staffButtonsDiv = document.createElement('div');
   staffButtonsDiv.className = 'staff-buttons';
   staffButtonsDiv.style.display = 'flex';
@@ -916,7 +1047,13 @@ const firebaseConfig = {
     const appRootRef = database.ref(APP_ROOT);
     const stockRef   = appRootRef.child('stock');
     const historyRef = appRootRef.child('history');
+    const staffRef   = appRootRef.child('staff');
     const stockItemRef = (id) => appRootRef.child('stock/' + id);
+
+    const DEFAULT_STAFF = ['ดาว', 'แจง', 'ซี', 'เจี๊ยบ', 'เป้', 'เมย์', 'กีต้า', 'โบว์'];
+    const ADMIN_PIN = '2109';
+    let staffList = [...DEFAULT_STAFF];
+    let isAdminMode = false;
 
     // Display current date
     const today = new Date();
@@ -939,15 +1076,56 @@ const firebaseConfig = {
       });
     });
 
-    // Staff selection functionality
-    const staffButtons = document.querySelectorAll('.staff-btn');
-    staffButtons.forEach(button => {
-      button.addEventListener('click', () => {
-        staffButtons.forEach(btn => btn.classList.remove('selected'));
-        button.classList.add('selected');
-        document.getElementById('selectedStaff').value = button.getAttribute('data-staff');
+    // Staff selection functionality (dynamic from Firebase)
+    function resetAddStaffSelection() {
+      document.querySelectorAll('#addStaffButtons .staff-btn').forEach(btn => btn.classList.remove('selected'));
+      document.getElementById('selectedStaff').value = '';
+    }
+
+    function renderAddStaffButtons() {
+      const container = document.getElementById('addStaffButtons');
+      if (!container) return;
+      const currentSelected = document.getElementById('selectedStaff').value;
+      container.innerHTML = '';
+      staffList.forEach(name => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'staff-btn' + (currentSelected === name ? ' selected' : '');
+        btn.setAttribute('data-staff', name);
+        btn.textContent = name;
+        btn.addEventListener('click', () => {
+          container.querySelectorAll('.staff-btn').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          document.getElementById('selectedStaff').value = name;
+        });
+        container.appendChild(btn);
       });
-    });
+      if (currentSelected && !staffList.includes(currentSelected)) {
+        document.getElementById('selectedStaff').value = '';
+      }
+    }
+
+    function loadStaffList() {
+      renderAddStaffButtons();
+      staffRef.on('value', (snapshot) => {
+        if (snapshot.exists()) {
+          const val = snapshot.val();
+          const arr = Array.isArray(val) ? val : Object.values(val || {});
+          const cleaned = arr.map(s => String(s || '').trim()).filter(Boolean);
+          if (cleaned.length > 0) {
+            staffList = cleaned;
+          }
+        } else {
+          // สร้างรายชื่อเริ่มต้นในฐานข้อมูลครั้งแรก
+          staffRef.set(DEFAULT_STAFF);
+          staffList = [...DEFAULT_STAFF];
+        }
+        renderAddStaffButtons();
+        if (document.getElementById('adminStaffModal').style.display === 'block') {
+          renderAdminStaffList();
+        }
+      });
+    }
 
     // Form submission
     const addItemForm = document.getElementById('addItemForm');
@@ -1013,8 +1191,7 @@ const firebaseConfig = {
               document.querySelector('[data-tab="stock"]').click();
               
               // Reset staff selection
-              staffButtons.forEach(btn => btn.classList.remove('selected'));
-              document.getElementById('selectedStaff').value = '';
+              resetAddStaffSelection();
               
               showNotification('อัพเดทสินค้าสำเร็จ');
             })
@@ -1024,7 +1201,10 @@ const firebaseConfig = {
             });
         });
       } else {
-        // Add new item
+        // Add new item (กำหนดลำดับต่อท้ายรายการเดิม)
+        const entries = getSortedStockEntries(stockCache);
+        const maxOrder = entries.reduce((m, e) => (typeof e.item.order === 'number' && e.item.order > m ? e.item.order : m), -1);
+        itemData.order = Math.max(entries.length, maxOrder + 1);
         stockRef.push(itemData)
           .then(() => {
             // Add to history
@@ -1044,8 +1224,7 @@ const firebaseConfig = {
             document.querySelector('[data-tab="stock"]').click();
             
             // Reset staff selection
-            staffButtons.forEach(btn => btn.classList.remove('selected'));
-            document.getElementById('selectedStaff').value = '';
+            resetAddStaffSelection();
             
             showNotification('เพิ่มสินค้าสำเร็จ');
           })
@@ -1063,8 +1242,7 @@ const firebaseConfig = {
       cancelBtn.style.display = 'none';
       
       // Reset staff selection
-      staffButtons.forEach(btn => btn.classList.remove('selected'));
-      document.getElementById('selectedStaff').value = '';
+      resetAddStaffSelection();
     });
 
     // Load stock items
@@ -1103,6 +1281,18 @@ const firebaseConfig = {
       });
     }
 
+    function getSortedStockEntries(items) {
+      if (!items) return [];
+      return Object.keys(items)
+        .map((key, idx) => ({ key, item: items[key], _idx: idx }))
+        .sort((a, b) => {
+          const oa = typeof a.item.order === 'number' ? a.item.order : Number.MAX_SAFE_INTEGER;
+          const ob = typeof b.item.order === 'number' ? b.item.order : Number.MAX_SAFE_INTEGER;
+          if (oa !== ob) return oa - ob;
+          return a._idx - b._idx;
+        });
+    }
+
     function renderStock() {
         const stockList = document.getElementById('stockList');
         if (!stockCache) {
@@ -1110,7 +1300,7 @@ const firebaseConfig = {
           return;
         }
         
-        const items = stockCache;
+        const entries = getSortedStockEntries(stockCache);
         let tableHTML = `
           <table>
             <thead>
@@ -1131,8 +1321,11 @@ const firebaseConfig = {
         
         // ในฟังก์ชัน loadStockItems() ให้แก้ไขส่วนที่สร้าง HTML ของตาราง
 let index = 1;
-for (const key in items) {
-  const item = items[key];
+for (let i = 0; i < entries.length; i++) {
+  const key = entries[i].key;
+  const item = entries[i].item;
+  const isFirst = i === 0;
+  const isLast = i === entries.length - 1;
   
   // กำหนดสถานะและสีแถว
   let status, rowClass = '';
@@ -1187,6 +1380,16 @@ for (const key in items) {
       <td class="c-meta" data-label="อัพเดทโดย">${esc(updatedBy)}</td>
       <td class="c-actions">
         <div class="button-group">
+          ${isAdminMode ? `
+          <span class="admin-order-btns">
+            <button type="button" class="move-btn" onclick="moveStockItem('${key}', -1)" ${isFirst ? 'disabled' : ''} title="เลื่อนขึ้น">
+              <i class="fas fa-arrow-up" style="margin-right:0;"></i>
+            </button>
+            <button type="button" class="move-btn" onclick="moveStockItem('${key}', 1)" ${isLast ? 'disabled' : ''} title="เลื่อนลง">
+              <i class="fas fa-arrow-down" style="margin-right:0;"></i>
+            </button>
+          </span>
+          ` : ''}
           <button class="edit" onclick="editItem('${key}')">
             <i class="fas fa-edit"></i> แก้ไข
           </button>
@@ -1388,8 +1591,7 @@ for (const key in items) {
         document.getElementById('cancelBtn').style.display = 'inline-block';
         
         // Reset staff selection
-        staffButtons.forEach(btn => btn.classList.remove('selected'));
-        document.getElementById('selectedStaff').value = '';
+        resetAddStaffSelection();
         
         document.querySelector('[data-tab="add"]').click();
       });
@@ -1472,7 +1674,169 @@ for (const key in items) {
         deleteHistoryModal.style.display = 'none';
         deletePasswordInput.value = '';
       }
+      if (event.target === document.getElementById('adminPinModal')) {
+        closeAdminPinModal();
+      }
+      if (event.target === document.getElementById('adminStaffModal')) {
+        closeAdminStaffModal();
+      }
     };
+
+    // ===== ระบบแอดมิน (รหัส 2109) =====
+    window.openAdminModal = function() {
+      if (isAdminMode) {
+        openAdminStaffModal();
+        return;
+      }
+      const modal = document.getElementById('adminPinModal');
+      const input = document.getElementById('adminPinInput');
+      input.value = '';
+      modal.style.display = 'block';
+      setTimeout(() => { try { input.focus(); } catch (e) {} }, 50);
+    };
+
+    window.closeAdminPinModal = function() {
+      document.getElementById('adminPinModal').style.display = 'none';
+      document.getElementById('adminPinInput').value = '';
+    };
+
+    window.submitAdminPin = function() {
+      const input = document.getElementById('adminPinInput');
+      const pin = (input.value || '').trim();
+      if (pin !== ADMIN_PIN) {
+        showNotification('รหัสแอดมินไม่ถูกต้อง', 'error');
+        input.value = '';
+        input.focus();
+        return;
+      }
+      isAdminMode = true;
+      closeAdminPinModal();
+      document.getElementById('adminBar').classList.add('active');
+      renderStock();
+      showNotification('เข้าสู่โหมดแอดมินแล้ว');
+    };
+
+    window.exitAdminMode = function() {
+      isAdminMode = false;
+      document.getElementById('adminBar').classList.remove('active');
+      closeAdminStaffModal();
+      renderStock();
+      showNotification('ออกจากโหมดแอดมินแล้ว');
+    };
+
+    window.openAdminStaffModal = function() {
+      if (!isAdminMode) {
+        openAdminModal();
+        return;
+      }
+      renderAdminStaffList();
+      document.getElementById('newStaffNameInput').value = '';
+      document.getElementById('adminStaffModal').style.display = 'block';
+      setTimeout(() => { try { document.getElementById('newStaffNameInput').focus(); } catch (e) {} }, 50);
+    };
+
+    window.closeAdminStaffModal = function() {
+      document.getElementById('adminStaffModal').style.display = 'none';
+      document.getElementById('newStaffNameInput').value = '';
+    };
+
+    function renderAdminStaffList() {
+      const listEl = document.getElementById('adminStaffList');
+      if (!listEl) return;
+      if (!staffList.length) {
+        listEl.innerHTML = '<div style="padding:12px; color:#888; text-align:center;">ยังไม่มีรายชื่อพนักงาน</div>';
+        return;
+      }
+      listEl.innerHTML = staffList.map((name, idx) => `
+        <div class="admin-staff-row">
+          <span>${idx + 1}. ${esc(name)}</span>
+          <button type="button" class="delete" onclick="removeStaffMember(${idx})">
+            <i class="fas fa-trash"></i> ลบ
+          </button>
+        </div>
+      `).join('');
+    }
+
+    window.addStaffMember = function() {
+      if (!isAdminMode) {
+        openAdminModal();
+        return;
+      }
+      const input = document.getElementById('newStaffNameInput');
+      const name = (input.value || '').trim();
+      if (!name) {
+        showNotification('กรุณาใส่ชื่อพนักงาน', 'error');
+        input.focus();
+        return;
+      }
+      if (staffList.includes(name)) {
+        showNotification('มีชื่อพนักงานนี้อยู่แล้ว', 'error');
+        input.focus();
+        return;
+      }
+      const updated = [...staffList, name];
+      staffRef.set(updated).then(() => {
+        input.value = '';
+        input.focus();
+        showNotification('เพิ่มพนักงาน "' + name + '" สำเร็จ');
+      }).catch(err => {
+        showNotification('เพิ่มพนักงานไม่สำเร็จ: ' + err.message, 'error');
+      });
+    };
+
+    window.removeStaffMember = function(index) {
+      if (!isAdminMode) {
+        openAdminModal();
+        return;
+      }
+      const name = staffList[index];
+      if (!name) return;
+      if (staffList.length <= 1) {
+        showNotification('ต้องมีรายชื่อพนักงานอย่างน้อย 1 คน', 'error');
+        return;
+      }
+      if (!confirm('ต้องการลบพนักงาน "' + name + '" ใช่หรือไม่?')) return;
+      const updated = staffList.filter((_, i) => i !== index);
+      staffRef.set(updated).then(() => {
+        showNotification('ลบพนักงาน "' + name + '" สำเร็จ');
+      }).catch(err => {
+        showNotification('ลบพนักงานไม่สำเร็จ: ' + err.message, 'error');
+      });
+    };
+
+    window.moveStockItem = function(itemId, direction) {
+      if (!isAdminMode) return;
+      const entries = getSortedStockEntries(stockCache);
+      const pos = entries.findIndex(e => e.key === itemId);
+      if (pos === -1) return;
+      const targetPos = pos + direction;
+      if (targetPos < 0 || targetPos >= entries.length) return;
+
+      const tmp = entries[pos];
+      entries[pos] = entries[targetPos];
+      entries[targetPos] = tmp;
+
+      const updates = {};
+      entries.forEach((entry, idx) => {
+        updates[entry.key + '/order'] = idx;
+      });
+
+      stockRef.update(updates).catch(err => {
+        console.error('Error reordering stock:', err);
+        showNotification('จัดลำดับไม่สำเร็จ: ' + err.message, 'error');
+      });
+    };
+
+    document.getElementById('confirmAdminPinBtn').addEventListener('click', submitAdminPin);
+    document.getElementById('cancelAdminPinBtn').addEventListener('click', closeAdminPinModal);
+    document.getElementById('adminPinInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); submitAdminPin(); }
+    });
+    document.getElementById('addStaffBtn').addEventListener('click', addStaffMember);
+    document.getElementById('closeAdminStaffBtn').addEventListener('click', closeAdminStaffModal);
+    document.getElementById('newStaffNameInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); addStaffMember(); }
+    });
 
     // Notification system
     function showNotification(message, type = 'success') {
@@ -1560,6 +1924,7 @@ document.getElementById('restoreFile').addEventListener('change', function(e) {
 
     // Initialize app
     function initApp() {
+      loadStaffList();
       loadStockItems();
       loadHistoryItems();
       
